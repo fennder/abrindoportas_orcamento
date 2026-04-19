@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Orçamentos | Abrindo Portas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        :root {
+            /* Cor extraída do logótipo - Azul Profundo */
+            --brand-blue: #002e5d; 
+            --brand-light-blue: #004a94;
+        }
+
+        body { font-family: 'Inter', sans-serif; }
+        
+        .bg-brand { background-color: var(--brand-blue); }
+        .text-brand { color: var(--brand-blue); }
+        .border-brand { border-color: var(--brand-blue); }
+        .hover-brand:hover { background-color: var(--brand-light-blue); }
+        
+        .modal { transition: opacity 0.25s ease; }
+        body.modal-active { overflow-x: hidden; overflow-y: hidden; }
+
+        /* Estilo para inputs e selects focados */
+        input:focus, select:focus {
+            outline: none;
+            ring: 2px;
+            ring-color: var(--brand-blue);
+            border-color: var(--brand-blue);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+
+    <!-- Navbar Customizada -->
+    <nav class="bg-brand text-white shadow-xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <div class="flex items-center space-x-4">
+                    <!-- Logótipo placeholder (utilizando a imagem enviada) -->
+                    <div class="bg-white p-1 rounded-full shadow-inner">
+                        <img src="favicon.png" alt="Abrindo Portas Logo" class="h-12 w-12 object-contain" onerror="this.src='https://via.placeholder.com/50?text=AP'">
+                    </div>
+                    <div>
+                        <span class="text-xl font-bold tracking-tight block leading-tight">ABRINDO PORTAS</span>
+                        <span class="text-xs uppercase tracking-widest opacity-80">PARA NOVOS NEGÓCIOS</span>
+                    </div>
+                </div>
+                <div class="hidden md:flex items-baseline space-x-2">
+                    <button onclick="switchTab('budget')" id="btn-tab-budget" class="px-4 py-2 rounded-md text-sm font-medium bg-white/10 hover:bg-white/20 transition">Novo Orçamento</button>
+                    <button onclick="switchTab('categories')" id="btn-tab-categories" class="px-4 py-2 rounded-md text-sm font-medium hover:bg-white/10 transition">Categorias & Itens</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        
+        <!-- Tab: Categorias e Produtos -->
+        <div id="tab-categories" class="hidden">
+            <div class="md:grid md:grid-cols-3 md:gap-8">
+                <div class="md:col-span-1">
+                    <div class="px-4 sm:px-0">
+                        <h3 class="text-xl font-bold text-brand">Catálogo de Serviços</h3>
+                        <p class="mt-2 text-sm text-gray-600 font-light leading-relaxed">Defina a sua tabela de preços base para agilizar a criação de orçamentos.</p>
+                        <button onclick="openCategoryModal()" class="mt-6 inline-flex items-center justify-center py-2.5 px-6 border border-transparent shadow-md text-sm font-bold rounded-lg text-white bg-brand hover-brand transition-all">
+                            + Adicionar Categoria
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-6 md:mt-0 md:col-span-2">
+                    <div id="category-list" class="space-y-6">
+                        <!-- Categorias injetadas aqui -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Orçamentos -->
+        <div id="tab-budget" class="">
+            <div class="bg-white shadow-2xl rounded-xl overflow-hidden border border-gray-100">
+                <div class="px-6 py-6 flex flex-col md:flex-row justify-between items-start md:items-center bg-gray-50 border-b border-gray-200 gap-4">
+                    <div>
+                        <h3 class="text-xl font-bold text-brand">Emissão de Orçamento</h3>
+                        <p class="text-sm text-gray-500">Configure os detalhes do projeto e condições comerciais.</p>
+                    </div>
+                    <div class="flex space-x-3 w-full md:w-auto">
+                        <button onclick="exportCSV()" class="flex-1 md:flex-none inline-flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 transition">
+                            Exportar CSV
+                        </button>
+                        <button onclick="exportPDF()" class="flex-1 md:flex-none inline-flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-bold rounded-lg text-white bg-red-600 hover:bg-red-700 transition">
+                            Gerar PDF Profissional
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="p-8">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
+                        <div class="space-y-2">
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider">Nome do Cliente / Empresa</label>
+                            <input type="text" id="budget-client" class="block w-full shadow-sm sm:text-sm border-gray-300 rounded-lg p-3 border focus:ring-2 focus:ring-brand focus:border-brand" placeholder="Ex: Cliente Exemplo Lda">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider">Período de Fidelização</label>
+                            <select id="budget-months" onchange="calculateTotal()" class="block w-full py-3 px-3 border border-gray-300 bg-white rounded-lg shadow-sm focus:ring-2 focus:ring-brand focus:border-brand sm:text-sm">
+                                <option value="12">12 Meses</option>
+                                <option value="24">24 Meses</option>
+                                <option value="36">36 Meses</option>
+                                <option value="48">48 Meses</option>
+                                <option value="60">60 Meses</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center mb-6">
+                        <h4 class="text-sm font-bold text-brand uppercase tracking-widest border-l-4 border-brand pl-3">Itens Selecionados</h4>
+                        <button onclick="addItemRow()" class="text-xs font-bold bg-green-600 text-white px-4 py-2 rounded-full hover:bg-green-700 shadow-sm transition">+ Adicionar Linha</button>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-xl border border-gray-200">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Categoria</th>
+                                    <th class="px-4 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Item de Serviço</th>
+                                    <th class="px-4 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-36">Unitário (R$)</th>
+                                    <th class="px-4 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-24">Qtd</th>
+                                    <th class="px-4 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Subtotal</th>
+                                    <th class="px-4 py-4"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="budget-items-body" class="bg-white divide-y divide-gray-100">
+                                <!-- Linhas de orçamento -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-10 flex flex-col md:flex-row justify-end gap-6">
+                        <div class="bg-brand text-white p-8 rounded-2xl w-full md:w-96 shadow-xl relative overflow-hidden">
+                            <!-- Decorativo -->
+                            <div class="absolute -right-10 -bottom-10 opacity-10">
+                                <img src="favicon.png" class="h-40 w-40 grayscale invert">
+                            </div>
+                            
+                            <div class="relative z-10 space-y-4">
+                                <div class="flex justify-between items-center opacity-80 text-sm">
+                                    <span>Subtotal Mensal</span>
+                                    <span id="total-monthly-sub">R$ 0,00</span>
+                                </div>
+                                
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm font-medium">Desconto Especial (R$)</span>
+                                    <input type="number" id="budget-discount" oninput="calculateTotal()" class="w-24 bg-white/20 border-none rounded p-1 text-right text-sm text-white focus:ring-2 focus:ring-white/50" value="0.00">
+                                </div>
+                                
+                                <div class="border-t border-white/20 pt-4 mt-2">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-xs uppercase tracking-widest opacity-70">Mensalidade Líquida</span>
+                                        <span class="text-xl font-bold" id="total-monthly-final">R$ 0,00</span>
+                                    </div>
+                                </div>
+
+                                <div class="flex justify-between items-center opacity-80 text-xs">
+                                    <span>Contrato de <span id="display-months">12</span> meses</span>
+                                </div>
+
+                                <div class="pt-4 border-t border-white/40 flex flex-col">
+                                    <span class="text-[10px] uppercase tracking-[0.2em] font-bold opacity-70 mb-1">Investimento Total do Contrato</span>
+                                    <span class="text-3xl font-extrabold tracking-tight" id="total-final">R$ 0,00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Categoria (Estilizado) -->
+    <div id="modal-category" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+        <div class="modal-overlay absolute w-full h-full bg-slate-900/60 backdrop-blur-sm"></div>
+        <div class="modal-container bg-white w-11/12 md:max-w-lg mx-auto rounded-2xl shadow-2xl z-50 overflow-y-auto">
+            <div class="modal-content py-6 text-left px-8">
+                <div class="flex justify-between items-center pb-4 border-b border-gray-100">
+                    <p class="text-xl font-bold text-brand" id="modal-title">Configurar Categoria</p>
+                    <div class="modal-close cursor-pointer p-2 hover:bg-gray-100 rounded-full transition" onclick="closeCategoryModal()">
+                        <svg class="fill-current text-gray-500" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 18 18">
+                            <path d="M14.53 4.53l-1.06-1.06L9 7.94 4.53 3.47 3.47 4.53 7.94 9l-4.47 4.47 1.06 1.06L9 10.06l4.47 4.47 1.06-1.06L10.06 9z"></path>
+                        </svg>
+                    </div>
+                </div>
+                
+                <div class="my-6 space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Nome do Agrupamento</label>
+                        <input type="text" id="cat-name" class="block w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-brand focus:border-brand" placeholder="Ex: Gestão de Redes">
+                    </div>
+                    
+                    <div id="product-inputs-container" class="mt-6 pt-4 border-t border-gray-50">
+                        <div class="flex justify-between items-center mb-4">
+                            <label class="block text-xs font-bold text-gray-400 uppercase">Lista de Itens e Preços</label>
+                            <button onclick="addProductInputField()" class="text-xs font-bold text-brand hover:underline">+ Novo Item</button>
+                        </div>
+                        <div id="product-inputs-list" class="space-y-3">
+                            <!-- Campos dinâmicos -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-6 border-t border-gray-100">
+                    <button onclick="closeCategoryModal()" class="px-6 py-2.5 text-sm font-medium text-gray-500 hover:bg-gray-50 rounded-lg transition">Cancelar</button>
+                    <button onclick="saveCategory()" class="px-8 py-2.5 bg-brand text-white text-sm font-bold rounded-lg hover-brand shadow-lg transition">Salvar Configuração</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Estado e Persistência ---
+        let categories = JSON.parse(localStorage.getItem('ap_budget_categories')) || [
+            { id: 1, name: 'Consultoria Estratégica', products: [{ name: 'Diagnóstico Mensal', price: 1200.00 }, { name: 'Acompanhamento VIP', price: 3500.00 }] },
+            { id: 2, name: 'Infraestrutura', products: [{ name: 'Manutenção de Servidores', price: 450.00 }] }
+        ];
+        
+        let editingCategoryId = null;
+
+        function switchTab(tab) {
+            document.getElementById('tab-budget').classList.add('hidden');
+            document.getElementById('tab-categories').classList.add('hidden');
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            
+            // Estilo botões
+            const btnB = document.getElementById('btn-tab-budget');
+            const btnC = document.getElementById('btn-tab-categories');
+            
+            if(tab === 'budget') {
+                btnB.classList.add('bg-white/10');
+                btnC.classList.remove('bg-white/10');
+            } else {
+                btnC.classList.add('bg-white/10');
+                btnB.classList.remove('bg-white/10');
+                renderCategories();
+            }
+        }
+
+        // --- Gestão de Catálogo ---
+        function renderCategories() {
+            const list = document.getElementById('category-list');
+            list.innerHTML = '';
+            
+            categories.forEach(cat => {
+                const div = document.createElement('div');
+                div.className = 'bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition';
+                div.innerHTML = `
+                    <div class="px-6 py-4 flex justify-between items-center bg-gray-50/50 border-b border-gray-100">
+                        <h3 class="font-bold text-brand text-lg">${cat.name}</h3>
+                        <div class="flex space-x-4">
+                            <button onclick="editCategory(${cat.id})" class="text-brand hover:underline text-xs font-bold uppercase tracking-wider">Editar</button>
+                            <button onclick="deleteCategory(${cat.id})" class="text-red-500 hover:underline text-xs font-bold uppercase tracking-wider">Remover</button>
+                        </div>
+                    </div>
+                    <div class="px-6 py-4">
+                        <ul class="space-y-2">
+                            ${cat.products.map(p => `
+                                <li class="flex justify-between text-sm py-1 border-b border-gray-50 last:border-0">
+                                    <span class="text-gray-600">${p.name}</span>
+                                    <span class="font-bold text-gray-900">R$ ${p.price.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+            localStorage.setItem('ap_budget_categories', JSON.stringify(categories));
+        }
+
+        function openCategoryModal() {
+            editingCategoryId = null;
+            document.getElementById('modal-title').innerText = "Adicionar Categoria";
+            document.getElementById('cat-name').value = '';
+            document.getElementById('product-inputs-list').innerHTML = '';
+            addProductInputField();
+            toggleModal();
+        }
+
+        function toggleModal() {
+            const modal = document.getElementById('modal-category');
+            modal.classList.toggle('opacity-0');
+            modal.classList.toggle('pointer-events-none');
+            document.body.classList.toggle('modal-active');
+        }
+
+        function addProductInputField(name = '', price = '') {
+            const list = document.getElementById('product-inputs-list');
+            const div = document.createElement('div');
+            div.className = 'flex space-x-2 items-center group bg-gray-50 p-2 rounded-lg';
+            div.innerHTML = `
+                <input type="text" placeholder="Nome do serviço" class="flex-grow border-0 bg-transparent p-1 text-sm focus:ring-0" value="${name}">
+                <div class="flex items-center space-x-1 border-l pl-2 border-gray-300">
+                    <span class="text-xs text-gray-400 font-bold">R$</span>
+                    <input type="number" step="0.01" placeholder="0.00" class="w-20 border-0 bg-transparent p-1 text-sm text-right focus:ring-0" value="${price}">
+                </div>
+                <button onclick="this.parentElement.remove()" class="text-gray-300 hover:text-red-500 transition">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+                </button>
+            `;
+            list.appendChild(div);
+        }
+
+        function saveCategory() {
+            const name = document.getElementById('cat-name').value;
+            if(!name) return alert('Por favor, defina o nome da categoria.');
+            
+            const prodRows = document.getElementById('product-inputs-list').children;
+            const prods = [];
+            for(let row of prodRows) {
+                const pName = row.children[0].value;
+                const pPrice = parseFloat(row.children[1].children[1].value);
+                if(pName && !isNaN(pPrice)) {
+                    prods.push({ name: pName, price: pPrice });
+                }
+            }
+
+            if(editingCategoryId) {
+                const idx = categories.findIndex(c => c.id === editingCategoryId);
+                categories[idx] = { ...categories[idx], name, products: prods };
+            } else {
+                categories.push({ id: Date.now(), name, products: prods });
+            }
+            
+            renderCategories();
+            toggleModal();
+        }
+
+        function editCategory(id) {
+            const cat = categories.find(c => c.id === id);
+            editingCategoryId = id;
+            document.getElementById('modal-title').innerText = "Editar Categoria";
+            document.getElementById('cat-name').value = cat.name;
+            const list = document.getElementById('product-inputs-list');
+            list.innerHTML = '';
+            cat.products.forEach(p => addProductInputField(p.name, p.price));
+            toggleModal();
+        }
+
+        function deleteCategory(id) {
+            if(confirm('Tem certeza que deseja remover esta categoria e os seus itens?')) {
+                categories = categories.filter(c => c.id !== id);
+                renderCategories();
+            }
+        }
+
+        function closeCategoryModal() {
+            toggleModal();
+        }
+
+        // --- Cálculo de Orçamento ---
+        function addItemRow() {
+            const tbody = document.getElementById('budget-items-body');
+            const row = document.createElement('tr');
+            row.className = 'group hover:bg-gray-50 transition-colors';
+            
+            const catOptions = categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            
+            row.innerHTML = `
+                <td class="px-4 py-4">
+                    <select onchange="updateProductSelect(this)" class="w-full border-gray-200 rounded-lg text-sm p-2 focus:ring-brand focus:border-brand">
+                        <option value="">-- Categoria --</option>
+                        ${catOptions}
+                    </select>
+                </td>
+                <td class="px-4 py-4">
+                    <select onchange="updateRowPrice(this)" class="prod-select w-full border-gray-200 rounded-lg text-sm p-2 focus:ring-brand focus:border-brand" disabled>
+                        <option value="">Aguardando...</option>
+                    </select>
+                </td>
+                <td class="px-4 py-4">
+                    <input type="number" step="0.01" oninput="calculateTotal()" class="row-price w-full border-gray-200 rounded-lg text-sm p-2 font-medium" value="0.00">
+                </td>
+                <td class="px-4 py-4">
+                    <input type="number" oninput="calculateTotal()" class="row-qty w-full border-gray-200 rounded-lg text-sm p-2 text-center" value="1" min="1">
+                </td>
+                <td class="px-4 py-4 font-bold text-gray-800 row-subtotal">R$ 0,00</td>
+                <td class="px-4 py-4 text-right">
+                    <button onclick="this.parentElement.parentElement.remove(); calculateTotal();" class="text-gray-300 hover:text-red-500">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        }
+
+        function updateProductSelect(catSelect) {
+            const row = catSelect.parentElement.parentElement;
+            const prodSelect = row.querySelector('.prod-select');
+            const catId = catSelect.value;
+            
+            if(!catId) {
+                prodSelect.innerHTML = '<option value="">Aguardando...</option>';
+                prodSelect.disabled = true;
+                return;
+            }
+            
+            const category = categories.find(c => c.id == catId);
+            prodSelect.innerHTML = '<option value="">Escolha o item</option>' + 
+                category.products.map(p => `<option value="${p.price}" data-name="${p.name}">${p.name}</option>`).join('');
+            prodSelect.disabled = false;
+        }
+
+        function updateRowPrice(prodSelect) {
+            const row = prodSelect.parentElement.parentElement;
+            const priceInput = row.querySelector('.row-price');
+            priceInput.value = prodSelect.value;
+            calculateTotal();
+        }
+
+        function calculateTotal() {
+            const rows = document.querySelectorAll('#budget-items-body tr');
+            let monthlySubtotal = 0;
+            
+            rows.forEach(row => {
+                const price = parseFloat(row.querySelector('.row-price').value) || 0;
+                const qty = parseInt(row.querySelector('.row-qty').value) || 0;
+                const subtotal = price * qty;
+                monthlySubtotal += subtotal;
+                row.querySelector('.row-subtotal').innerText = 'R$ ' + subtotal.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+            });
+
+            const discount = parseFloat(document.getElementById('budget-discount').value) || 0;
+            const monthlyFinal = Math.max(0, monthlySubtotal - discount);
+            
+            const months = parseInt(document.getElementById('budget-months').value);
+            const finalTotal = monthlyFinal * months;
+
+            document.getElementById('total-monthly-sub').innerText = 'R$ ' + monthlySubtotal.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+            document.getElementById('total-monthly-final').innerText = 'R$ ' + monthlyFinal.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+            document.getElementById('display-months').innerText = months;
+            document.getElementById('total-final').innerText = 'R$ ' + finalTotal.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+        }
+
+        // --- Exportações ---
+        function exportPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const client = document.getElementById('budget-client').value || 'Cliente Não Identificado';
+            
+            // Branding no PDF
+            doc.setFillColor(0, 46, 93); // Azul da marca
+            doc.rect(0, 0, 210, 40, 'F');
+            
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(18);
+            doc.text("ABRINDO PORTAS", 14, 20);
+            doc.setFontSize(10);
+            doc.text("PARA NOVOS NEGÓCIOS", 14, 26);
+            
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(16);
+            doc.text("PROPOSTA COMERCIAL", 140, 24);
+
+            doc.setTextColor(40, 40, 40);
+            doc.setFontSize(12);
+            doc.text(`PARA: ${client.toUpperCase()}`, 14, 55);
+            doc.text(`DATA: ${new Date().toLocaleDateString('pt-BR')}`, 14, 62);
+
+            const tableData = [];
+            document.querySelectorAll('#budget-items-body tr').forEach(row => {
+                const cat = row.cells[0].querySelector('select').selectedOptions[0].text;
+                const prod = row.cells[1].querySelector('select').selectedOptions[0].getAttribute('data-name') || '-';
+                const price = "R$ " + parseFloat(row.cells[2].querySelector('input').value).toLocaleString('pt-BR', {minimumFractionDigits: 2});
+                const qty = row.cells[3].querySelector('input').value;
+                const sub = row.cells[4].innerText;
+                tableData.push([cat, prod, price, qty, sub]);
+            });
+
+            doc.autoTable({
+                startY: 70,
+                head: [['Categoria', 'Descrição do Serviço', 'Unitário', 'Qtd', 'Total Mensal']],
+                body: tableData,
+                headStyles: { fillColor: [0, 46, 93] },
+                alternateRowStyles: { fillColor: [245, 247, 250] }
+            });
+
+            const finalY = doc.lastAutoTable.finalY + 15;
+            const months = document.getElementById('budget-months').value;
+            
+            doc.setFontSize(11);
+            doc.text(`Subtotal Mensal: ${document.getElementById('total-monthly-sub').innerText}`, 130, finalY);
+            doc.text(`Desconto Aplicado: R$ ${parseFloat(document.getElementById('budget-discount').value).toFixed(2)}`, 130, finalY + 7);
+            
+            doc.setFont(undefined, 'bold');
+            doc.text(`Valor Mensal: ${document.getElementById('total-monthly-final').innerText}`, 130, finalY + 16);
+            doc.text(`Período Contratual: ${months} Meses`, 14, finalY + 16);
+            
+            doc.setFillColor(0, 46, 93);
+            doc.rect(125, finalY + 22, 75, 15, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(12);
+            doc.text(`TOTAL DO CONTRATO:`, 128, finalY + 29);
+            doc.setFontSize(14);
+            doc.text(`${document.getElementById('total-final').innerText}`, 128, finalY + 34);
+
+            doc.save(`Proposta_AbrindoPortas_${client.replace(/\s/g, '_')}.pdf`);
+        }
+
+        function exportCSV() {
+            const client = document.getElementById('budget-client').value || 'Cliente_Nao_Informado';
+            let csv = 'Categoria;Produto;Preco Unit;Qtd;Subtotal Mensal\n';
+            
+            document.querySelectorAll('#budget-items-body tr').forEach(row => {
+                const cat = row.cells[0].querySelector('select').selectedOptions[0].text;
+                const prod = row.cells[1].querySelector('select').selectedOptions[0].getAttribute('data-name') || '-';
+                const price = row.cells[2].querySelector('input').value;
+                const qty = row.cells[3].querySelector('input').value;
+                const sub = row.cells[4].innerText;
+                csv += `${cat};${prod};${price};${qty};${sub}\n`;
+            });
+            
+            csv += `\nDesconto Mensal;R$ ${document.getElementById('budget-discount').value}\n`;
+            csv += `Prazo;${document.getElementById('budget-months').value} meses\n`;
+            csv += `TOTAL CONTRATO;${document.getElementById('total-final').innerText}`;
+
+            const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `AP_Orcamento_${client.replace(/\s/g, '_')}.csv`;
+            link.click();
+        }
+
+        window.onload = () => {
+            renderCategories();
+            addItemRow();
+        };
+    </script>
+</body>
+</html>
